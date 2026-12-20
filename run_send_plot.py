@@ -8,6 +8,7 @@ Top-level script to create and send an overview plot per day
 import sys
 import os
 import secretsettings
+import subprocess
 #import plotdb
 import requests
 import warnings
@@ -76,6 +77,54 @@ def data_file_path(day, path_prefix, ext="csv"):
     filename = day.strftime('%Y-%m-%d') + "." + ext
     filepath = os.path.join(dbdir, filename)
     return filepath
+
+
+
+def cloudmkdir(destpath, cloud_user):
+    """
+    only the last dir of destpath must be new, the others already exist
+    """
+    logger.info(f"Creating '{destpath}'")
+
+    output = subprocess.run([
+        "curl",
+        "-X", "MKCOL",
+        "--user", cloud_user,
+        destpath
+        ], capture_output=True)
+
+    logger.info(output.stdout)
+    logger.info(output.stderr)
+    logger.info("Done!")
+
+
+def cloudupload(filepath, destfilepath, cloud_user):
+    """
+    """
+    logger.info(f"Uploading '{filepath}' to '{destfilepath}'")
+
+    output = subprocess.run([
+        "curl",
+        "-T", filepath,
+        "--user", cloud_user,
+        destfilepath
+        ], capture_output=True)
+
+    logger.info(output.stdout)
+    logger.info(output.stderr)
+    logger.info("Done!")
+
+
+
+def upload_plot(plot_filepath):
+    """
+
+    """
+    filename = os.path.basename(plot_filepath)
+    #cloudmkdir(secretsettings.cloud_path, secretsettings.cloud_user)
+    remote_filepath = secretsettings.cloud_path + filename
+    cloudupload(plot_filepath, remote_filepath, secretsettings.cloud_user)
+
 
 
 def send_mail(subject="No Subject", body="Body", attachment_filepaths=None):
@@ -152,6 +201,7 @@ def job():
     if os.path.exists(attachment_file_path):
         
         # We send the email
+        """
         nb_attempts = 1
         keep_trying = True
 
@@ -171,6 +221,32 @@ def job():
                 nb_attempts += 1
                 time.sleep(3*60)
             
+            if nb_attempts > 3:
+                print("It doesn't work, stopping for today.")
+                keep_trying = False
+        """
+
+
+        # We upload
+        nb_attempts = 1
+        keep_trying = True
+        
+        while keep_trying:
+        
+            if nb_attempts > 1:
+                failure_message = f", attempt {nb_attempts}"
+            else:
+                failure_message = ""
+        
+            try:
+                upload_plot(attachment_filepaths)
+                keep_trying = False
+            except Exception as e:
+                print(f"Attempt {nb_attempts}:")
+                print(e)
+                nb_attempts += 1
+                time.sleep(3*60)
+                    
             if nb_attempts > 3:
                 print("It doesn't work, stopping for today.")
                 keep_trying = False
