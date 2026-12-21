@@ -239,7 +239,7 @@ def job():
                 failure_message = ""
         
             try:
-                upload_plot(attachment_filepaths)
+                upload_plot(attachment_file_path)
                 keep_trying = False
             except Exception as e:
                 print(f"Attempt {nb_attempts}:")
@@ -272,6 +272,7 @@ def run():
 
 
 def main():
+    #job() # for tests
     run()
     return 0
 

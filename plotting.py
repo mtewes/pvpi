@@ -27,7 +27,7 @@ from matplotlib.ticker import (MultipleLocator, AutoMinorLocator)
 #from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 #from matplotlib.figure import Figure
 import io
-
+import locale
 import numpy as np
 import pandas as pd
 import database_logging
@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 hours = mdates.HourLocator(interval = 1)
 
+locale.setlocale(locale.LC_ALL, 'de_DE.utf8')
 
 
 def get_df_from_db(dbfilepath, nhours=5, mode=None):
@@ -95,13 +96,15 @@ def create_overview_fig(df, suptitle=None):
 
     logger.info("Creating overview figure...")
     
+    
 
     if suptitle is None:
         #suptitle = df.attrs['title']
         #print(len(df))
         if len(df) > 3:
             #suptitle = df["datetime"][int(round(len(df)/2))].strftime("%a %d %b %Y")
-            suptitle = df["datetime"][0].strftime("%a %d %b %Y")
+            #suptitle = df["datetime"][0].strftime("%a %d. %b %Y")
+            suptitle = df["datetime"][0].strftime("%A, %d. %B %Y")
         else:
             suptitle = "short df"
 
@@ -119,7 +122,7 @@ def create_overview_fig(df, suptitle=None):
     plot_outdoor(axes[4], df)
     plot_explore(axes[5], df)
 
-    fig.suptitle(suptitle, horizontalalignment="right", verticalalignment="top", x=0.5, y=0.99, fontsize=10)
+    fig.suptitle(suptitle, horizontalalignment="right", verticalalignment="top", x=0.6, y=0.992, fontsize=12)
 
     fig.tight_layout()
     return fig
@@ -252,7 +255,7 @@ def plot_power_log(ax, df):
         f'Wärmepumpe: {e_wp:.2f} kWh',
         f'Erzeugung: {e_gen/1000.0:.2f} kWh'
         ))
-    ax.text(0.85, 0.95, textstr, transform=ax.transAxes, fontsize=8,
+    ax.text(0.80, 0.95, textstr, transform=ax.transAxes, fontsize=8,
         verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
     
 
@@ -291,7 +294,7 @@ def plot_power(ax, df):
         f'Kauf: {epurchase:.2f} kWh',
         f'Einspeisung: {esupply:.2f} kWh'
         ))
-    ax.text(0.85, 0.95, textstr, transform=ax.transAxes, fontsize=8,
+    ax.text(0.80, 0.95, textstr, transform=ax.transAxes, fontsize=8,
         verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
     
     set_time_axis(ax, df)
@@ -429,15 +432,16 @@ def plot_heat_temps(ax, df):
     ax.set_ylim(18, 65)
     ax.set_ylabel('Temperatur in °C')
 
-    # Add Text with number of compressor starts
+    texts = []
+    # Text with number of compressor starts
     starts = df["VitocalOpen3E_HeatPumpCompressorStatistical_starts"]
     nstarts = int(starts[len(df)-1] - starts[0])
-    ax.text(0.80, 0.95, f'Kompressorstarts: {nstarts}', transform=ax.transAxes, fontsize=8,
-        verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
+    texts.append(f'Kompressorstarts: {nstarts}')
 
     # Text with start and end temperature of DHW
-    
-    ax.text(0.80, 0.80, f'WW Verlauf: {df["VitocalOpen3E_DomesticHotWaterSensor_Actual"].iloc[0]:.1f} -> {df["VitocalOpen3E_DomesticHotWaterSensor_Actual"].iloc[-1]:.1f} °C', transform=ax.transAxes, fontsize=8,
+    texts.append(f'WW Verlauf: {df["VitocalOpen3E_DomesticHotWaterSensor_Actual"].iloc[0]:.1f} -> {df["VitocalOpen3E_DomesticHotWaterSensor_Actual"].iloc[-1]:.1f} °C')
+
+    ax.text(0.80, 0.95, "\n".join(texts), transform=ax.transAxes, fontsize=8,
         verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
 
 
@@ -457,6 +461,12 @@ def plot_indoor(ax, df):
     twinax.set_ylabel('Luftfeuchtigkeit in %', color="red")
     twinax.set_ylim(40, 75)
 
+    # Add Text with min and max temps
+    temps = df["WohnzimmerUhr_temperature"]
+    textstr = f'Wohnzimmer Min / Max: {np.min(temps):.1f} / {np.max(temps):.1f} °C'
+    ax.text(0.80, 0.95, textstr, transform=ax.transAxes, fontsize=8,
+        verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
+
     set_time_axis(twinax, df)
     ax.legend(loc="upper left")
     ax.grid(which="major")
@@ -472,11 +482,8 @@ def plot_outdoor(ax, df):
     
     # Add Text with min and max temps
     temps = df["VitocalOpen3E_OutsideTemperatureSensor_Actual"]
-    textstr = '\n'.join((
-        f'Min: {np.min(temps):.0f} °C',
-        f'Max: {np.max(temps):.0f} °C'
-        ))
-    ax.text(0.85, 0.95, textstr, transform=ax.transAxes, fontsize=8,
+    textstr = f'Min / Max: {np.min(temps):.0f} / {np.max(temps):.0f} °C'
+    ax.text(0.80, 0.95, textstr, transform=ax.transAxes, fontsize=8,
         verticalalignment='top', bbox=dict(boxstyle='round', facecolor='white', alpha=0.5))
 
 
